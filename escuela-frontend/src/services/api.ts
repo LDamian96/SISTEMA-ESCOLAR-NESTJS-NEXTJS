@@ -21,7 +21,14 @@ api.interceptors.request.use((config) => {
 
 // Interceptor para manejar errores y refresh token
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // El backend envuelve las respuestas en { success, data, meta }
+    // Extraemos solo la parte data para simplificar el uso
+    if (response.data?.success && response.data?.data !== undefined) {
+      response.data = response.data.data
+    }
+    return response
+  },
   async (error) => {
     const originalRequest = error.config
 
@@ -29,9 +36,9 @@ api.interceptors.response.use(
       originalRequest._retry = true
 
       try {
-        // Intentar refresh token
+        // Intentar refresh token (usa axios directo para evitar loop de interceptores)
         const response = await axios.post(`${API_URL}/auth/refresh`, {}, { withCredentials: true })
-        const { accessToken } = response.data
+        const { accessToken } = response.data.tokens || response.data
 
         localStorage.setItem('accessToken', accessToken)
         originalRequest.headers.Authorization = `Bearer ${accessToken}`
@@ -40,7 +47,10 @@ api.interceptors.response.use(
       } catch (refreshError) {
         // Si falla el refresh, limpiar y redirigir a login
         localStorage.removeItem('accessToken')
-        window.location.href = '/login'
+        localStorage.removeItem('school_user')
+        if (typeof window !== 'undefined') {
+          window.location.href = '/login'
+        }
         return Promise.reject(refreshError)
       }
     }

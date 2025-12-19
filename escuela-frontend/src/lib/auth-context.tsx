@@ -43,12 +43,12 @@ const STORAGE_KEY = 'school_access_token'
 const USER_STORAGE_KEY = 'school_user'
 
 // ============================================
-// CREDENCIALES DE PRUEBA (MOCK)
-// Eliminar cuando el backend esté listo
+// CREDENCIALES DE PRUEBA (MOCK) - Referencia del seed
+// Todas usan password: 'password123'
 // ============================================
 const MOCK_USERS: Record<string, { password: string; user: User }> = {
   'admin@escuela.com': {
-    password: 'admin123',
+    password: 'password123',
     user: {
       id: '1',
       email: 'admin@escuela.com',
@@ -59,11 +59,11 @@ const MOCK_USERS: Record<string, { password: string; user: User }> = {
       isActive: true,
     },
   },
-  'profesor@escuela.com': {
-    password: 'profesor123',
+  'profesor1@escuela.com': {
+    password: 'password123',
     user: {
       id: '2',
-      email: 'profesor@escuela.com',
+      email: 'profesor1@escuela.com',
       code: 'DOC001',
       role: 'TEACHER',
       firstName: 'Juan',
@@ -71,11 +71,11 @@ const MOCK_USERS: Record<string, { password: string; user: User }> = {
       isActive: true,
     },
   },
-  'estudiante@escuela.com': {
-    password: 'estudiante123',
+  'estudiante1@escuela.com': {
+    password: 'password123',
     user: {
       id: '3',
-      email: 'estudiante@escuela.com',
+      email: 'estudiante1@escuela.com',
       code: 'EST001',
       role: 'STUDENT',
       firstName: 'María',
@@ -83,11 +83,11 @@ const MOCK_USERS: Record<string, { password: string; user: User }> = {
       isActive: true,
     },
   },
-  'padre@escuela.com': {
-    password: 'padre123',
+  'padre1@escuela.com': {
+    password: 'password123',
     user: {
       id: '4',
-      email: 'padre@escuela.com',
+      email: 'padre1@escuela.com',
       code: 'TUT001',
       role: 'PARENT',
       firstName: 'Carlos',
@@ -98,7 +98,7 @@ const MOCK_USERS: Record<string, { password: string; user: User }> = {
 }
 
 // Cambiar a false cuando el backend esté listo
-const USE_MOCK_AUTH = true
+const USE_MOCK_AUTH = false
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
@@ -197,10 +197,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Autenticación real con el backend
       const response = await api.post('/auth/login', { email, password })
-      const { accessToken, user: userData } = response.data
+      const { user: backendUser, tokens } = response.data
+
+      // Mapear estructura del backend al frontend
+      const userData: User = {
+        id: backendUser.sub,
+        email: backendUser.email,
+        code: backendUser.code || '',
+        role: backendUser.role as UserRole,
+        firstName: backendUser.firstName,
+        lastName: backendUser.lastName,
+        isActive: true,
+      }
 
       // Guardar token y usuario
-      localStorage.setItem(STORAGE_KEY, accessToken)
+      localStorage.setItem(STORAGE_KEY, tokens.accessToken)
       localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData))
       setUser(userData)
 
@@ -220,18 +231,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   // Logout
-  const logout = useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY)
-    localStorage.removeItem(USER_STORAGE_KEY)
-    setUser(null)
-    router.push('/login')
+  const logout = useCallback(async () => {
+    try {
+      // Llamar al backend para invalidar tokens
+      await api.post('/auth/logout')
+    } catch {
+      // Ignorar errores del logout (puede que el token ya sea inválido)
+    } finally {
+      localStorage.removeItem(STORAGE_KEY)
+      localStorage.removeItem(USER_STORAGE_KEY)
+      setUser(null)
+      router.push('/login')
+    }
   }, [router])
 
   // Refrescar usuario
   const refreshUser = async () => {
     try {
       const response = await api.get('/auth/me')
-      const userData = response.data
+      const backendUser = response.data
+
+      // Mapear estructura del backend al frontend
+      const userData: User = {
+        id: backendUser.id,
+        email: backendUser.email,
+        code: backendUser.code || '',
+        role: backendUser.role as UserRole,
+        firstName: backendUser.firstName,
+        lastName: backendUser.lastName,
+        isActive: backendUser.isActive,
+      }
+
       localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData))
       setUser(userData)
     } catch {

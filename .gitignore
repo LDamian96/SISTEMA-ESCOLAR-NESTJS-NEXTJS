@@ -29,3 +29,20 @@ backend/generated/
 # Uploads
 backend/uploads/*
 !backend/uploads/.gitkeep
+
+# Database data
+postgres_data/
+redis_data/
+escuela-backend/postgres_data/
+escuela-backend/redis_data/
+
+# Cookies and credentials
+*.cookies
+*_cookies.txt
+cookies.txt
+
+# Test/temp files
+new_*.txt
+nul
+*.tmp
+c:/*
